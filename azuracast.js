@@ -35,8 +35,13 @@ function keyText(value) {
 function splitSongText(text) {
   const cleaned = normalizeText(text);
   if (!cleaned) return { artist: "", title: "" };
-  const match = cleaned.match(/^(.+?)\s+-\s+(.+)$/);
-  if (match) return { artist: normalizeText(match[1]), title: normalizeText(match[2]) };
+  const separatorIndex = cleaned.indexOf(" - ", 1);
+  if (separatorIndex !== -1 && separatorIndex + 3 < cleaned.length) {
+    return {
+      artist: normalizeText(cleaned.slice(0, separatorIndex)),
+      title: normalizeText(cleaned.slice(separatorIndex + 3)),
+    };
+  }
   return { artist: "", title: cleaned };
 }
 

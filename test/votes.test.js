@@ -26,6 +26,41 @@ test("song key falls back to normalized artist and title", () => {
   assert.equal(song.song_key, "meta:the band::a song");
 });
 
+test("song text parsing splits at the first normalized separator", () => {
+  const song = normalizeSong({ text: "Artist - Title - Live" });
+  assert.equal(song.artist, "Artist");
+  assert.equal(song.title, "Title - Live");
+});
+
+test("song text parsing preserves whitespace normalization and malformed input", () => {
+  const unicodeWhitespace = normalizeSong({ text: "\t Artist\u00a0-\u2003Title\n" });
+  assert.equal(unicodeWhitespace.artist, "Artist");
+  assert.equal(unicodeWhitespace.title, "Title");
+
+  const leadingSeparator = normalizeSong({ text: " - Artist - Title" });
+  assert.equal(leadingSeparator.artist, "- Artist");
+  assert.equal(leadingSeparator.title, "Title");
+
+  const malformed = normalizeSong({ text: "Artist -" });
+  assert.equal(malformed.artist, "Unknown artist");
+  assert.equal(malformed.title, "Artist -");
+
+  const noSeparator = normalizeSong({ text: "AC-DC" });
+  assert.equal(noSeparator.artist, "Unknown artist");
+  assert.equal(noSeparator.title, "AC-DC");
+
+  const empty = normalizeSong({ text: "" });
+  assert.equal(empty.artist, "Unknown artist");
+  assert.equal(empty.title, "Unknown song");
+});
+
+test("song text parsing handles adversarial whitespace-heavy input", () => {
+  const whitespace = " \t\u2003\u00a0".repeat(8192);
+  const song = normalizeSong({ text: `${whitespace}Artist${whitespace}-${whitespace}Title${whitespace}` });
+  assert.equal(song.artist, "Artist");
+  assert.equal(song.title, "Title");
+});
+
 
 test("main stream active uses AzuraCast online flag", () => {
   assert.equal(mainStreamActive({ is_online: true }), true);
