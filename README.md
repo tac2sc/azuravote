@@ -94,39 +94,54 @@ external-stream metadata updater and loads AzuraVote with this cache-versioned U
 Save, then reload the public station page.
 When `public/embed.js` changes, increase the cache number, for example `v=2`, `v=3`, etc.
 
-## External-stream metadata and voting
+## External Stream Metadata and Voting
 
-`azuracast/custom_js_for_public_pages.js` detects supported external streams, updates the
-AzuraCast now-playing labels, and polls the matching same-origin nginx metadata endpoint
-every ten seconds:
+AzuraVote supports track information and voting for external radio streams, in addition to the main AzuraCast stream.
 
-- Loops Radio: stream URLs containing `progressive.ozelip.com/7670/stream` use
-  `/loopsradio-metadata` and the stable source ID `loops-radio`.
-- Yoga Chill: stream URLs containing `radio4.vip-radios.fm:18027` use
-  `/yogachill-metadata` and the stable source ID `yoga-chill`.
+### Supported Radio Stations
 
-The proxy locations live in `azuracast/nginx-custom.conf`, keeping upstream metadata
-requests same-origin for the public page. The Loops Radio location is enabled. Yoga Chill
-voting remains inactive until the commented `/yogachill-metadata` proxy location is
-configured and enabled with an upstream that returns plain-text song metadata.
+| Radio Station | Track Information | Voting |
+|---|---|---|
+| Main AzuraCast Stream | Supported | Enabled |
+| Loops Radio | Supported | Enabled |
+| Yoga Chill | Requires configuration | Pending |
 
-The updater stores its latest state in `window.AZURAVOTE_EXTERNAL_METADATA` and dispatches
-an `azuravote:external-metadata` DOM event with the same payload. Successful metadata uses:
+### How It Works
 
-```js
-{ active: true, source: "loops-radio", available: true, artist: "Artist", title: "Title" }
-```
+When a listener selects a supported external radio station:
 
-A failed, empty, or non-successful metadata response publishes
-`{ active: true, source, available: false }`; fallback display labels are never used as a
-song identity after a failed response. Selecting the main stream or an unsupported stream
-immediately publishes `{ active: false }` and restores normal AzuraCast now-playing voting.
+- The currently playing artist and track title are displayed automatically.
+- Track information is refreshed every **10 seconds**.
+- Listeners can vote for the currently playing track.
+- Existing voting totals are retrieved automatically.
+- The same song shares its voting history across all radio streams when the normalized artist name and track title match.
 
-For valid external metadata, `public/embed.js` calls
-`POST /votes/api/external-now-playing` with JSON `{ "artist": "...", "title": "..." }`.
-The resolver normalizes and upserts the song, then returns that listener's existing totals.
-Songs with the same normalized artist and title share the existing
-`meta:artist::title` identity across every stream.
+If track information becomes temporarily unavailable, voting is disabled to prevent votes from being assigned to the wrong song.
+
+Switching back to the main AzuraCast stream automatically restores standard track information and voting functionality.
+
+### Technical Implementation
+
+External track information is retrieved through same-origin nginx proxy endpoints, avoiding cross-origin browser restrictions.
+
+| Radio Station | Metadata Endpoint | Source ID |
+|---|---|---|
+| Loops Radio | `/loopsradio-metadata` | `loops-radio` |
+| Yoga Chill | `/yogachill-metadata` | `yoga-chill` |
+
+
+The implementation consists of four main components:
+
+| Component | Responsibility |
+|---|---|
+| `azuracast/custom_js_for_public_pages.js` | Detects the selected stream, retrieves metadata and updates the player. |
+| `azuracast/nginx-custom.conf` | Defines the metadata proxy endpoints. |
+| `public/embed.js` | Connects external track information to the voting system. |
+| `POST /votes/api/external-now-playing` | Identifies or registers the current song and retrieves existing voting totals. |
+
+
+No additional listener interaction is required once the metadata endpoints are configured.
+
 > [!NOTE]
 > If you want to use remote song information, configure only Mount Point URL. It will be streamed directly to player (bypassing AzuraCast).
   
